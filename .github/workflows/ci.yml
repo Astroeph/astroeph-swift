@@ -2,6 +2,8 @@ name: CI
 
 # The other AstroEph repositories are checked out beside this one. The secret
 # ASTROEPH_READ is only needed while one of them is private.
+# GitHub often has no free Mac with an Apple chip: release files are compiled
+# and tested on an Intel Mac, and apple-chip.yml tests on a real one.
 on:
   push:
   pull_request:
@@ -51,7 +53,7 @@ jobs:
   # Started by hand: macOS, the iOS simulator, and the framework for a release.
   apple:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-26
+    runs-on: macos-26-intel
     defaults:
       run:
         working-directory: astroeph-swift
