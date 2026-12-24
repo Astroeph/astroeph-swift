@@ -63,7 +63,7 @@ no such folder: for them `Package.swift` names files to download.
 1. Start the CI run by hand, and download what it made:
    `gh run download RUN -D made`.
 2. `tools/release.sh made ADDRESS`, where `ADDRESS` is the folder in which the
-   files will be, e.g. `https://github.com/OWNER/astroeph-swift/releases/download/0.1.0`.
+   files will be, e.g. `https://github.com/Astroeph/astroeph-swift/releases/download/0.1.0`.
    It makes `CAstroEph.xcframework.zip` and `CAstroEph.artifactbundle.zip`, and
    prints lines for `Package.swift`.
 3. Put these lines into `Package.swift`, commit and tag.
