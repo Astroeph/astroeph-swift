@@ -5,7 +5,7 @@
 #   tools/release.sh FOLDER ADDRESS
 #
 # FOLDER holds what the CI run started by hand has made, each in its folder:
-# xcframework, linux-x86_64 and linux-aarch64 (`gh run download RUN -D FOLDER`).
+# swift-xcframework, swift-linux-x86_64 and swift-linux-aarch64 (`gh run download RUN -D FOLDER`).
 # ADDRESS is where the files will be, without the last slash, e.g.
 # https://github.com/OWNER/astroeph-swift/releases/download/0.1.0
 set -euo pipefail
@@ -15,12 +15,12 @@ address=$2
 out=$folder/release
 rm -rf "$out"
 mkdir -p "$out/CAstroEph.artifactbundle"
-cp "$folder/xcframework/CAstroEph.xcframework.zip" "$out/"
+cp "$folder/swift-xcframework/CAstroEph.xcframework.zip" "$out/"
 for system in x86_64 aarch64; do
   # The header is the same in both.
-  cp -r "$folder/linux-$system/"* "$out/CAstroEph.artifactbundle/"
+  cp -r "$folder/swift-linux-$system/"* "$out/CAstroEph.artifactbundle/"
 done
-cmp "$folder/linux-x86_64/include/astroeph.h" "$folder/linux-aarch64/include/astroeph.h"
+cmp "$folder/swift-linux-x86_64/include/astroeph.h" "$folder/swift-linux-aarch64/include/astroeph.h"
 "$tools/bundle-info.sh" "$out/CAstroEph.artifactbundle"
 cd "$out"
 zip -qr CAstroEph.artifactbundle.zip CAstroEph.artifactbundle

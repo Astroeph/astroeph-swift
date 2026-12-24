@@ -1,0 +1,61 @@
+name: Release
+
+# Started by release.sh together with the release of all AstroEph packages:
+# waits until release.yml of the repository astroeph has built and tested them
+# and made its GitHub release, then publishes the Swift package from the files there.
+# Can be started again: what is already published is skipped.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, e.g. 0.2.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Wait for the tested files
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          until gh release download "$VERSION" -R Astroeph/astroeph -p SHA256SUMS -p 'CAstroEph.*.zip' -D files --clobber 2> /dev/null; do
+            state=$(gh run list -R Astroeph/astroeph -w release.yml -b "$VERSION" -L 1 --json conclusion --jq '.[0].conclusion' || true)
+            case $state in
+              failure | timed_out | startup_failure) echo "The release run of astroeph has failed: $state"; exit 1 ;;
+            esac
+            sleep 60
+          done
+          cd files
+          sha256sum --check --ignore-missing SHA256SUMS
+      - uses: actions/checkout@v5
+        with:
+          path: astroeph-swift
+          fetch-depth: 0
+      - working-directory: astroeph-swift
+        run: |
+          if [ -z "$(git tag --list "$VERSION")" ]; then
+            tools/set-release.sh "$VERSION" ../files
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -qam "Release $VERSION"
+            git tag -a "$VERSION" -m "AstroEph for Swift $VERSION"
+            git push --atomic origin HEAD:main "$VERSION"
+          fi
+          if gh release view "$VERSION" > /dev/null 2>&1; then echo "$VERSION is already there"; exit; fi
+          gh release create "$VERSION" --verify-tag --title "AstroEph for Swift $VERSION" \
+            --notes "The compiled library for macOS, iOS and Linux. Swift downloads the right file by itself. What is new: https://github.com/Astroeph/astroeph/releases/tag/$VERSION" \
+            ../files/CAstroEph.xcframework.zip ../files/CAstroEph.artifactbundle.zip

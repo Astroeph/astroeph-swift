@@ -60,15 +60,11 @@ swift run BirthChart
 uses it from there; it is too large for git. Who adds this package to an app has
 no such folder: for them `Package.swift` names files to download.
 
-1. Start the CI run by hand, and download what it made:
-   `gh run download RUN -D made`.
-2. `tools/release.sh made ADDRESS`, where `ADDRESS` is the folder in which the
-   files will be, e.g. `https://github.com/Astroeph/astroeph-swift/releases/download/0.1.0`.
-   It makes `CAstroEph.xcframework.zip` and `CAstroEph.artifactbundle.zip`, and
-   prints lines for `Package.swift`.
-3. Put these lines into `Package.swift`, commit and tag.
-4. Upload the two files to the release with this tag. Never replace them later:
-   their checksums are in the tagged `Package.swift`.
+`release.yml` does this for every version: it takes the files that the release of
+all AstroEph packages has built and tested, writes their address and checksums
+into `Package.swift` (`tools/set-release.sh`), tags it, and offers the files for
+download. Never replace them later: their checksums are in the tagged
+`Package.swift`.
 
 `Types.swift` is written by `tools/update-wrappers.sh` of `astroeph-c`.
 

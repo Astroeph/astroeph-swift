@@ -8,16 +8,26 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  # A release of all packages: release.yml of the repository astroeph.
+  workflow_call:
+    inputs:
+      refs:
+        description: The commit of each repository, as JSON
+        type: string
+        required: true
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-swift-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   linux:
     strategy:
       matrix:
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","ubuntu-24.04-arm"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || inputs.refs) && '["ubuntu-latest","ubuntu-24.04-arm"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     container: swift:6.2
     defaults:
@@ -27,15 +37,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          repository: ${{ github.repository_owner }}/astroeph-swift
+          ref: ${{ fromJSON(inputs.refs || '{}')['astroeph-swift'] || github.sha }}
           path: astroeph-swift
       - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/astroeph
+          ref: ${{ fromJSON(inputs.refs || '{}')['astroeph'] }}
           path: astroeph
           token: ${{ secrets.ASTROEPH_READ || github.token }}
       - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/astroeph-c
+          ref: ${{ fromJSON(inputs.refs || '{}')['astroeph-c'] }}
           path: astroeph-c
           token: ${{ secrets.ASTROEPH_READ || github.token }}
       - run: apt-get update -q && apt-get install -qy curl gcc
@@ -44,15 +58,15 @@ jobs:
           tools/build.sh
           swift test
           swift run BirthChart
-      - if: github.event_name == 'workflow_dispatch'
+      - if: github.event_name == 'workflow_dispatch' || inputs.refs
         uses: actions/upload-artifact@v5
         with:
-          name: linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
+          name: swift-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
           path: astroeph-swift/CAstroEph.artifactbundle
 
   # Started by hand: macOS, the iOS simulator, and the framework for a release.
   apple:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || inputs.refs
     runs-on: macos-26-intel
     defaults:
       run:
@@ -60,15 +74,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          repository: ${{ github.repository_owner }}/astroeph-swift
+          ref: ${{ fromJSON(inputs.refs || '{}')['astroeph-swift'] || github.sha }}
           path: astroeph-swift
       - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/astroeph
+          ref: ${{ fromJSON(inputs.refs || '{}')['astroeph'] }}
           path: astroeph
           token: ${{ secrets.ASTROEPH_READ || github.token }}
       - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/astroeph-c
+          ref: ${{ fromJSON(inputs.refs || '{}')['astroeph-c'] }}
           path: astroeph-c
           token: ${{ secrets.ASTROEPH_READ || github.token }}
       - uses: dtolnay/rust-toolchain@stable
@@ -88,5 +106,5 @@ jobs:
       - run: zip -qry CAstroEph.xcframework.zip CAstroEph.xcframework
       - uses: actions/upload-artifact@v5
         with:
-          name: xcframework
+          name: swift-xcframework
           path: astroeph-swift/CAstroEph.xcframework.zip
