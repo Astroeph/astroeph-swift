@@ -1,0 +1,90 @@
+name: CI
+
+# The other AstroEph repositories are checked out beside this one. The secret
+# ASTROEPH_READ is only needed while one of them is private.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    strategy:
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","ubuntu-24.04-arm"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    container: swift:6.2
+    defaults:
+      run:
+        shell: bash
+        working-directory: astroeph-swift
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: astroeph-swift
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph
+          path: astroeph
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph-c
+          path: astroeph-c
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - run: apt-get update -q && apt-get install -qy curl gcc
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          tools/build.sh
+          swift test
+          swift run BirthChart
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v5
+        with:
+          name: linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
+          path: astroeph-swift/CAstroEph.artifactbundle
+
+  # Started by hand: macOS, the iOS simulator, and the framework for a release.
+  apple:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: astroeph-swift
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: astroeph-swift
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph
+          path: astroeph
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph-c
+          path: astroeph-c
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - run: |
+          tools/build.sh
+          swift test
+          swift run BirthChart
+      - name: iPhone simulator
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[]][0].udid')
+          xcodebuild test -scheme astroeph-swift-Package -destination "id=$id" | grep -E "error|Executed|TEST"
+      - name: iPhone
+        run: xcodebuild build -scheme AstroEph -destination generic/platform=iOS -quiet
+      - run: zip -qry CAstroEph.xcframework.zip CAstroEph.xcframework
+      - uses: actions/upload-artifact@v5
+        with:
+          name: xcframework
+          path: astroeph-swift/CAstroEph.xcframework.zip

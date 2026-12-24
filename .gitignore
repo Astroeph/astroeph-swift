@@ -1,0 +1,7 @@
+.build/
+.swiftpm/
+xcuserdata/
+Package.resolved
+/CAstroEph.xcframework/
+/CAstroEph.artifactbundle/
+/made/
